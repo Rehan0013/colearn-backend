@@ -6,6 +6,7 @@ export interface IUser {
         firstName: string;
         lastName: string;
     };
+    username: string;
     avatar: string;
     streak: number;
     lastLogin: Date;
@@ -43,6 +44,12 @@ const userSchema = new mongoose.Schema<IUserDocument>(
                 required: true,
                 trim: true,
             },
+        },
+        username: {
+            type: String,
+            required: true,
+            unique: true,
+            trim: true,
         },
         avatar: {
             type: String,

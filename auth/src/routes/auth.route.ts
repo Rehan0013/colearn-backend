@@ -15,7 +15,9 @@ import {
   getCurrentUserController,
   updateProfileController,
   checkEmailController,
-  getUserStatsbyid
+  getUserStatsbyIdController,
+  getUserStatsbyUsernameController,
+  updateUsernameController
 } from "../controllers/auth.controller.js";
 
 import {
@@ -61,8 +63,12 @@ router.post("/reset-password", authLimiter, resetPasswordValidation, resetPasswo
 // ─── User ──────────────────────────────────────────────────────────────────────
 router.get("/current-user", authMiddleware, getCurrentUserController);
 router.patch("/update-profile", authMiddleware, upload.single("avatar"), updateProfileValidation, updateProfileController);
+router.patch("/update-username", authMiddleware, updateUsernameController);
 router.get("/check-email", checkEmailController);
-router.get("/user-stats/:id", authLimiter, getUserStatsbyid);
+
+// ─── User Stats ───────────────────────────────────────────────────────────────
+router.get("/user-stats/:id", authLimiter, getUserStatsbyIdController);
+router.get("/user-stats/:username", authLimiter, getUserStatsbyUsernameController);
 
 // ─── Google OAuth ──────────────────────────────────────────────────────────────
 router.get("/google", passport.authenticate("google", { scope: ["profile", "email"] }));

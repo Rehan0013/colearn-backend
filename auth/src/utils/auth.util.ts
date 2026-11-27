@@ -1,9 +1,10 @@
 import bcrypt from "bcryptjs";
+import { createHash } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { Response } from "express";
 import redis from "../db/redis.js";
 import config from "../config/_config.js";
-import userModel, { IUserDocument } from "../models/user.model.js";
+import userModel, { IUser, IUserDocument } from "../models/user.model.js";
 import { generateOTP } from "./otp.js";
 import { publishToQueue } from "../broker/rabbit.js";
 import { uploadImage } from "../services/storage.service.js";
@@ -72,6 +73,43 @@ export const setTokenCookies = (res: Response, accessToken: string, refreshToken
 };
 
 // ─── Registration ──────────────────────────────────────────────────────────────
+
+export const createUserWithUniqueUsername = async (
+    userData: Pick<IUser, "email" | "fullName"> & Partial<IUser>
+) => {
+    const baseUsername = `${userData.fullName.firstName}${userData.fullName.lastName}`.toLowerCase();
+    let collisionCount = 0;
+
+    while (true) {
+        const timestampSeed = Date.now() + collisionCount;
+        const uniqueString = createHash("sha256").update(String(timestampSeed)).digest("hex").slice(0, 12);
+        const username = `${baseUsername}${uniqueString}`;
+        collisionCount += 1;
+
+        try {
+            return await userModel.create({ ...userData, username });
+        } catch (error) {
+            if (!isUsernameDuplicateError(error)) {
+                throw error;
+            }
+        }
+    }
+};
+
+const isUsernameDuplicateError = (error: unknown): boolean => {
+    if (typeof error !== "object" || error === null) {
+        return false;
+    }
+
+    const duplicateError = error as {
+        code?: number;
+        keyPattern?: Record<string, unknown>;
+        keyValue?: Record<string, unknown>;
+    };
+
+    return duplicateError.code === 11000
+        && (duplicateError.keyPattern?.username !== undefined || duplicateError.keyValue?.username !== undefined);
+};
 
 interface HandleRegistrationOptions extends RegisterInput {
     avatar?: Express.Multer.File;
@@ -151,7 +189,7 @@ export const handleGoogleCallback = async (res: Response, googleUser: any): Prom
 
     if (!user) {
         // New user via Google — create and publish event
-        user = await userModel.create({
+        user = await createUserWithUniqueUsername({
             email,
             googleId,
             fullName: {

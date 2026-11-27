@@ -10,6 +10,7 @@ import { uploadImage } from "../services/storage.service.js";
 import {
     handleRegistration,
     handleGoogleCallback,
+    createUserWithUniqueUsername,
     generateAccessToken,
     generateRefreshToken,
     setTokenCookies,
@@ -57,7 +58,7 @@ export const verifyRegistrationController = async (req: Request, res: Response, 
         }
 
         // Create user — password is already hashed (done in handleRegistration)
-        const user = await userModel.create({
+        const user = await createUserWithUniqueUsername({
             email: userData.email,
             password: userData.password,
             fullName: {
@@ -459,7 +460,7 @@ export const checkEmailController = async (req: Request, res: Response, next: Ne
     }
 };
 
-export const getUserStatsbyid = async (req: Request, res: Response, next: NextFunction): Promise<void | Response> => {
+export const getUserStatsbyIdController = async (req: Request, res: Response, next: NextFunction): Promise<void | Response> => {
     try {
         const userId = req.params.id;
         const user = await userModel.findById(userId);
@@ -474,6 +475,60 @@ export const getUserStatsbyid = async (req: Request, res: Response, next: NextFu
                 avatar: user.avatar,
                 totalStudyMinutes: user.totalStudyMinutes,
                 streak: user.streak,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getUserStatsbyUsernameController = async (req: Request, res: Response, next: NextFunction): Promise<void | Response> => {
+    try {
+        const username = req.params.username;
+        const user = await userModel.findOne({ username });
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        res.status(200).json({
+            message: "User stats fetched successfully",
+            user: {
+                _id: user._id,
+                fullName: user.fullName,
+                avatar: user.avatar,
+                totalStudyMinutes: user.totalStudyMinutes,
+                streak: user.streak,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updateUsernameController = async (req: Request, res: Response, next: NextFunction): Promise<void | Response> => {
+    try {
+        const userId = req.user!._id;
+        const { newUsername } = req.body;
+
+        // Check if the new username is already taken
+        const existingUser = await userModel.findOne({ username: newUsername });
+        if (existingUser) {
+            return res.status(400).json({ message: "Username is already taken" });
+        }
+
+        // Update the username
+        const updatedUser = await userModel.findByIdAndUpdate(
+            userId,
+            { username: newUsername },
+            { new: true }
+        );
+
+        res.status(200).json({
+            message: "Username updated successfully",
+            user: {
+                _id: updatedUser?._id,
+                username: updatedUser?.username,
+                fullName: updatedUser?.fullName,
+                avatar: updatedUser?.avatar,
             },
         });
     } catch (error) {
