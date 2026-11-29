@@ -17,7 +17,8 @@ import {
   checkEmailController,
   getUserStatsbyIdController,
   getUserStatsbyUsernameController,
-  updateUsernameController
+  updateUsernameController,
+  checkUsernameController
 } from "../controllers/auth.controller.js";
 
 import {
@@ -27,6 +28,7 @@ import {
   forgotPasswordValidation,
   resetPasswordValidation,
   updateProfileValidation,
+  updateUsernameValidation,
 } from "../middlewares/validator.middleware.js";
 
 import { authMiddleware } from "../middlewares/auth.middleware.js";
@@ -63,7 +65,8 @@ router.post("/reset-password", authLimiter, resetPasswordValidation, resetPasswo
 // ─── User ──────────────────────────────────────────────────────────────────────
 router.get("/current-user", authMiddleware, getCurrentUserController);
 router.patch("/update-profile", authMiddleware, upload.single("avatar"), updateProfileValidation, updateProfileController);
-router.patch("/update-username", authMiddleware, updateUsernameController);
+router.patch("/update-username", authMiddleware, updateUsernameValidation, updateUsernameController);
+router.get("/check-username", authMiddleware, updateUsernameValidation, checkUsernameController);
 router.get("/check-email", checkEmailController);
 
 // ─── User Stats ───────────────────────────────────────────────────────────────

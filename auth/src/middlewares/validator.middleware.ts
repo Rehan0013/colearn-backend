@@ -114,6 +114,15 @@ export const updateProfileSchema = z.object({
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
+export const updateUsernameSchema = z.object({
+    newUsername: z
+        .string()
+        .min(1, "Username is required")
+        .max(30, "Username must be 30 characters or fewer")
+        .regex(/^\S+$/, "Username must not contain whitespace")
+        .transform((username) => username.toLowerCase()),
+});
+
 // ─── Validation Middleware Arrays (compat layer for route file) ────────────────
 
 export const registerValidation = [validate(registerSchema, true)];
@@ -122,3 +131,4 @@ export const verifyRegistrationValidation = [validate(verifyRegistrationSchema)]
 export const forgotPasswordValidation = [validate(forgotPasswordSchema)];
 export const resetPasswordValidation = [validate(resetPasswordSchema)];
 export const updateProfileValidation = [validate(updateProfileSchema, true)];
+export const updateUsernameValidation = [validate(updateUsernameSchema)];

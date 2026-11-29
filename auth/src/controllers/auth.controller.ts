@@ -510,6 +510,7 @@ export const updateUsernameController = async (req: Request, res: Response, next
         const { newUsername } = req.body;
 
         // Check if the new username is already taken
+        console.log("Checking if username exists:", newUsername);
         const existingUser = await userModel.findOne({ username: newUsername });
         if (existingUser) {
             return res.status(400).json({ message: "Username is already taken" });
@@ -531,6 +532,19 @@ export const updateUsernameController = async (req: Request, res: Response, next
                 avatar: updatedUser?.avatar,
             },
         });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const checkUsernameController = async (req: Request, res: Response, next: NextFunction): Promise<void | Response> => {
+    try {
+        const username = req.query.username as string;
+        if (!username) {
+            return res.status(400).json({ message: "Username is required" });
+        }
+        const exists = await userModel.exists({ username: username.toLowerCase() });
+        res.status(200).json({ exists: !!exists });
     } catch (error) {
         next(error);
     }
