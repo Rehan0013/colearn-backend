@@ -74,6 +74,9 @@ export const setTokenCookies = (res: Response, accessToken: string, refreshToken
 
 // ─── Registration ──────────────────────────────────────────────────────────────
 
+export const REGISTRATION_OTP_MAX_VERIFY_ATTEMPTS = 3;
+export const REGISTRATION_OTP_COOLDOWN_SECONDS = 10 * 60;
+
 export const createUserWithUniqueUsername = async (
     userData: Pick<IUser, "email" | "fullName"> & Partial<IUser>
 ) => {
@@ -126,6 +129,11 @@ export const handleRegistration = async ({ email, password, firstName, lastName,
         throw new AppError("An account with this email already exists", 409);
     }
 
+    const verifyCooldownKey = `reg_otp_cooldown:${email}`;
+    if (await redis.exists(verifyCooldownKey)) {
+        throw new AppError("Too many incorrect OTP attempts. Please wait 10 minutes before requesting a new OTP.", 429);
+    }
+
     // ─── OTP Send Limit Check ───
     const cooldownKey = `otp_cooldown:${email}`;
     const countKey = `otp_count:${email}`;
@@ -157,6 +165,7 @@ export const handleRegistration = async ({ email, password, firstName, lastName,
 
     // Store in Redis — expires in 10 minutes
     const userData = { email, password: hashedPassword, firstName, lastName, avatar: avatarUrl };
+    await redis.del(`reg_otp_attempts:${email}`);
     await redis.set(`reg_${email}`, JSON.stringify({ userData, otp }), "EX", 60 * 10);
 
     // ─── Apply OTP Send Limits ───

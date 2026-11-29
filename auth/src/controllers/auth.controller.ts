@@ -14,6 +14,8 @@ import {
     generateAccessToken,
     generateRefreshToken,
     setTokenCookies,
+    REGISTRATION_OTP_MAX_VERIFY_ATTEMPTS,
+    REGISTRATION_OTP_COOLDOWN_SECONDS,
 } from "../utils/auth.util.js";
 import {
     RegisterInput,
@@ -44,9 +46,16 @@ export const registerController = async (req: Request, res: Response, next: Next
 export const verifyRegistrationController = async (req: Request, res: Response, next: NextFunction): Promise<void | Response> => {
     try {
         const { email, otp } = req.body as VerifyRegistrationInput;
+        const cooldownKey = `reg_otp_cooldown:${email}`;
+        if (await redis.exists(cooldownKey)) {
+            return res.status(429).json({
+                message: "Too many incorrect OTP attempts. Please wait 10 minutes before requesting a new OTP.",
+            });
+        }
 
         // Retrieve from Redis
-        const cachedData = await redis.get(`reg_${email}`);
+        const registrationKey = `reg_${email}`;
+        const cachedData = await redis.get(registrationKey);
         if (!cachedData) {
             return res.status(400).json({ message: "OTP expired or invalid. Please register again." });
         }
@@ -54,7 +63,24 @@ export const verifyRegistrationController = async (req: Request, res: Response, 
         const { userData, otp: cachedOtp } = JSON.parse(cachedData);
 
         if (otp !== cachedOtp) {
-            return res.status(400).json({ message: "Invalid OTP. Please try again." });
+            const attemptsKey = `reg_otp_attempts:${email}`;
+            const attempts = await redis.incr(attemptsKey);
+            if (attempts === 1) {
+                await redis.expire(attemptsKey, REGISTRATION_OTP_COOLDOWN_SECONDS);
+            }
+
+            if (attempts >= REGISTRATION_OTP_MAX_VERIFY_ATTEMPTS) {
+                await redis.del(registrationKey);
+                await redis.set(cooldownKey, "1", "EX", REGISTRATION_OTP_COOLDOWN_SECONDS);
+                await redis.del(attemptsKey);
+                return res.status(429).json({
+                    message: "Too many incorrect OTP attempts. Your OTP has been invalidated. Please request a new one after 10 minutes.",
+                });
+            }
+
+            return res.status(400).json({
+                message: `Invalid OTP. ${REGISTRATION_OTP_MAX_VERIFY_ATTEMPTS - attempts} attempts remaining.`,
+            });
         }
 
         // Create user — password is already hashed (done in handleRegistration)
@@ -70,7 +96,8 @@ export const verifyRegistrationController = async (req: Request, res: Response, 
         });
 
         // Clean up Redis
-        await redis.del(`reg_${email}`);
+        await redis.del(registrationKey);
+        await redis.del(`reg_otp_attempts:${email}`);
         await redis.del(`otp_count:${email}`);
         await redis.del(`otp_cooldown:${email}`);
 
