@@ -70,8 +70,8 @@ router.get("/check-username", authMiddleware, updateUsernameValidation, checkUse
 router.get("/check-email", checkEmailController);
 
 // ─── User Stats ───────────────────────────────────────────────────────────────
-router.get("/user-stats/:id", authLimiter, getUserStatsbyIdController);
-router.get("/user-stats/:username", authLimiter, getUserStatsbyUsernameController);
+router.get("/userid-stats/:id", authLimiter, getUserStatsbyIdController);
+router.get("/username-stats/:username", authLimiter, getUserStatsbyUsernameController);
 
 // ─── Google OAuth ──────────────────────────────────────────────────────────────
 router.get("/google", passport.authenticate("google", { scope: ["profile", "email"] }));
