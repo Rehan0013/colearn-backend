@@ -499,6 +499,7 @@ export const getUserStatsbyIdController = async (req: Request, res: Response, ne
             user: {
                 _id: user._id,
                 fullName: user.fullName,
+                username: user.username,
                 avatar: user.avatar,
                 totalStudyMinutes: user.totalStudyMinutes,
                 streak: user.streak,
@@ -521,6 +522,7 @@ export const getUserStatsbyUsernameController = async (req: Request, res: Respon
             user: {
                 _id: user._id,
                 fullName: user.fullName,
+                username: user.username,
                 avatar: user.avatar,
                 totalStudyMinutes: user.totalStudyMinutes,
                 streak: user.streak,
