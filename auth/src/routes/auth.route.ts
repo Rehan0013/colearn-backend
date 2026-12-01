@@ -29,6 +29,7 @@ import {
   resetPasswordValidation,
   updateProfileValidation,
   updateUsernameValidation,
+  checkUsernameValidation,
 } from "../middlewares/validator.middleware.js";
 
 import { authMiddleware } from "../middlewares/auth.middleware.js";
@@ -66,7 +67,7 @@ router.post("/reset-password", authLimiter, resetPasswordValidation, resetPasswo
 router.get("/current-user", authMiddleware, getCurrentUserController);
 router.patch("/update-profile", authMiddleware, upload.single("avatar"), updateProfileValidation, updateProfileController);
 router.patch("/update-username", authMiddleware, updateUsernameValidation, updateUsernameController);
-router.get("/check-username", authMiddleware, updateUsernameValidation, checkUsernameController);
+router.get("/check-username", authMiddleware, checkUsernameValidation, checkUsernameController);
 router.get("/check-email", checkEmailController);
 
 // ─── User Stats ───────────────────────────────────────────────────────────────

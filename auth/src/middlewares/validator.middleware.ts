@@ -42,7 +42,11 @@ const otpSchema = z
 
 // ─── Reusable Express Middleware Generator ─────────────────────────────────────
 
-export const validate = (schema: z.ZodTypeAny, validateFileOption: boolean = false) => 
+export const validate = (
+    schema: z.ZodTypeAny,
+    validateFileOption: boolean = false,
+    source: "body" | "query" = "body"
+) =>
     async (req: Request, res: Response, next: NextFunction) => {
         try {
             if (validateFileOption && req.file) {
@@ -57,8 +61,10 @@ export const validate = (schema: z.ZodTypeAny, validateFileOption: boolean = fal
                     });
                 }
             }
-            const parsed = await schema.parseAsync(req.body);
-            req.body = parsed;
+            const parsed = await schema.parseAsync(source === "body" ? req.body : req.query);
+            if (source === "body") {
+                req.body = parsed;
+            }
             next();
         } catch (error) {
             if (error instanceof ZodError) {
@@ -123,6 +129,14 @@ export const updateUsernameSchema = z.object({
         .transform((username) => username.toLowerCase()),
 });
 
+export const checkUsernameSchema = z.object({
+    username: z
+        .string()
+        .min(1, "Username is required")
+        .max(30, "Username must be 30 characters or fewer")
+        .regex(/^\S+$/, "Username must not contain whitespace"),
+});
+
 // ─── Validation Middleware Arrays (compat layer for route file) ────────────────
 
 export const registerValidation = [validate(registerSchema, true)];
@@ -132,3 +146,4 @@ export const forgotPasswordValidation = [validate(forgotPasswordSchema)];
 export const resetPasswordValidation = [validate(resetPasswordSchema)];
 export const updateProfileValidation = [validate(updateProfileSchema, true)];
 export const updateUsernameValidation = [validate(updateUsernameSchema)];
+export const checkUsernameValidation = [validate(checkUsernameSchema, false, "query")];
