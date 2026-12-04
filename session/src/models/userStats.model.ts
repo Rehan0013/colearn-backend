@@ -2,6 +2,12 @@ import mongoose, { Schema, Document } from "mongoose";
 
 export interface IUserStats extends Document {
     userId: mongoose.Types.ObjectId;
+    username?: string;
+    fullName?: {
+        firstName: string;
+        lastName: string;
+    };
+    avatar?: string;
     totalStudyMinutes: number;
     streak: number;
     lastStudyDate: string | null;
@@ -17,6 +23,21 @@ const userStatsSchema = new Schema<IUserStats>(
             required: true,
             unique: true,
             index: true,
+        },
+        username: {
+            type: String,
+            trim: true,
+            lowercase: true,
+            unique: true,
+            sparse: true,
+        },
+        fullName: {
+            firstName: { type: String, trim: true },
+            lastName: { type: String, trim: true },
+        },
+        avatar: {
+            type: String,
+            trim: true,
         },
         totalStudyMinutes: {
             type: Number,

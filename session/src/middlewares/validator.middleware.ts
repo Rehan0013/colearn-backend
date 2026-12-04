@@ -27,6 +27,13 @@ const historySchema = z.object({
     }),
 });
 
+const profileHistorySchema = z.object({
+    params: z.object({
+        username: z.string().min(1, "Username is required"),
+    }),
+    query: historySchema.shape.query,
+});
+
 const chartSchema = z.object({
     query: z.object({
         range: z.enum(["week", "month"], {
@@ -71,4 +78,5 @@ const validate = (schema: z.ZodObject<any>) => {
 
 export const endSessionValidation = validate(endSessionSchema);
 export const historyValidation = validate(historySchema);
+export const profileHistoryValidation = validate(profileHistorySchema);
 export const chartValidation = validate(chartSchema);

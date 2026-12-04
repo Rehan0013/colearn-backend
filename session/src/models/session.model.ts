@@ -51,6 +51,7 @@ const sessionSchema = new Schema<ISession>(
 // Fast queries for analytics
 sessionSchema.index({ userId: 1, joinedAt: -1 });
 sessionSchema.index({ userId: 1, isActive: 1 });
+sessionSchema.index({ userId: 1, isActive: 1, joinedAt: -1 });
 
 sessionSchema.set("toJSON", {
     transform: (doc, ret) => {

@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { Response } from "express";
 import redis from "../db/redis.js";
@@ -97,6 +97,25 @@ export const createUserWithUniqueUsername = async (
             }
         }
     }
+};
+
+export const publishUserProfile = async (user: IUserDocument): Promise<void> => {
+    await publishToQueue("user.profile.sync", {
+        userId: user._id.toString(),
+        username: user.username,
+        fullName: user.fullName,
+        avatar: user.avatar,
+    });
+};
+
+export const publishUsernameUpdateTask = async (userId: string, username: string): Promise<void> => {
+    await publishToQueue("user.profile.sync", {
+        taskId: randomUUID(),
+        taskType: "username.updated",
+        userId,
+        username,
+        createdAt: new Date().toISOString(),
+    });
 };
 
 const isUsernameDuplicateError = (error: unknown): boolean => {
@@ -230,6 +249,7 @@ export const handleGoogleCallback = async (res: Response, googleUser: any): Prom
     // Update last login
     user.lastLogin = new Date();
     await user.save();
+    await publishUserProfile(user);
 
     // Issue tokens
     const accessToken = generateAccessToken(user);

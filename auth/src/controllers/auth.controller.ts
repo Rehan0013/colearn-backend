@@ -14,6 +14,8 @@ import {
     generateAccessToken,
     generateRefreshToken,
     setTokenCookies,
+    publishUserProfile,
+    publishUsernameUpdateTask,
     REGISTRATION_OTP_MAX_VERIFY_ATTEMPTS,
     REGISTRATION_OTP_COOLDOWN_SECONDS,
 } from "../utils/auth.util.js";
@@ -107,6 +109,7 @@ export const verifyRegistrationController = async (req: Request, res: Response, 
             email: user.email,
             fullName: user.fullName,
         });
+        await publishUserProfile(user);
         await publishToQueue("user.welcome", {
             email: user.email,
             fullName: user.fullName,
@@ -165,6 +168,7 @@ export const loginController = async (req: Request, res: Response, next: NextFun
         // Update last login
         user.lastLogin = new Date();
         await user.save();
+        await publishUserProfile(user);
 
         // Issue tokens
         const accessToken = generateAccessToken(user);
@@ -457,6 +461,9 @@ export const updateProfileController = async (req: Request, res: Response, next:
         }
 
         const user = await userModel.findByIdAndUpdate(userId, updates, { new: true });
+        if (user) {
+            await publishUserProfile(user);
+        }
 
         res.status(200).json({
             message: "Profile updated successfully",
@@ -538,9 +545,7 @@ export const updateUsernameController = async (req: Request, res: Response, next
         const userId = req.user!._id;
         const { newUsername } = req.body;
 
-        // Check if the new username is already taken
-        console.log("Checking if username exists:", newUsername);
-        const existingUser = await userModel.findOne({ username: newUsername });
+        const existingUser = await userModel.findOne({ username: newUsername, _id: { $ne: userId } });
         if (existingUser) {
             return res.status(400).json({ message: "Username is already taken" });
         }
@@ -551,14 +556,18 @@ export const updateUsernameController = async (req: Request, res: Response, next
             { username: newUsername },
             { new: true }
         );
+        if (!updatedUser) {
+            return res.status(404).json({ message: "User not found" });
+        }
+        await publishUsernameUpdateTask(updatedUser._id.toString(), updatedUser.username);
 
         res.status(200).json({
             message: "Username updated successfully",
             user: {
-                _id: updatedUser?._id,
-                username: updatedUser?.username,
-                fullName: updatedUser?.fullName,
-                avatar: updatedUser?.avatar,
+                _id: updatedUser._id,
+                username: updatedUser.username,
+                fullName: updatedUser.fullName,
+                avatar: updatedUser.avatar,
             },
         });
     } catch (error) {

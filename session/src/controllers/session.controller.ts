@@ -79,6 +79,86 @@ export const getStatsController = async (req: Request, res: Response, next: Next
     }
 };
 
+// ── Get another user's profile and study stats ─────────────────────────────────
+
+export const getUserProfileController = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+        const profile = await UserStats.findOne({ username: req.params.username.toLowerCase() });
+        if (!profile?.fullName || !profile.avatar) {
+            res.status(404).json({ message: "User profile not found" });
+            return;
+        }
+
+        await validateStreak(profile, "", profile.fullName);
+
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const todaySessions = await Session.find({
+            userId: profile.userId,
+            joinedAt: { $gte: todayStart },
+            isActive: false,
+        });
+        const todayMinutes = todaySessions.reduce((sum, session) => sum + (session.durationMinutes || 0), 0);
+
+        res.status(200).json({
+            message: "User profile fetched successfully",
+            user: {
+                _id: profile.userId,
+                username: profile.username,
+                fullName: profile.fullName,
+                avatar: profile.avatar,
+                totalStudyMinutes: profile.totalStudyMinutes,
+                streak: profile.streak,
+                longestStreak: profile.longestStreak,
+                lastStudyDate: profile.lastStudyDate,
+                todayMinutes,
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getUserProfileHistoryController = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+): Promise<void> => {
+    try {
+        const profile = await UserStats.findOne({ username: req.params.username.toLowerCase() }).select("userId username");
+        if (!profile) {
+            res.status(404).json({ message: "User profile not found" });
+            return;
+        }
+
+        const page = Number(req.query.page || 1);
+        const limit = Number(req.query.limit || 20);
+        const filter = { userId: profile.userId, isActive: false };
+        const [sessions, total] = await Promise.all([
+            Session.find(filter)
+                .select("subject joinedAt leftAt durationMinutes")
+                .sort({ joinedAt: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .lean(),
+            Session.countDocuments(filter),
+        ]);
+
+        res.status(200).json({
+            message: "User session history fetched successfully",
+            username: profile.username,
+            sessions,
+            pagination: {
+                total,
+                page,
+                pages: Math.ceil(total / limit),
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 // ── Get session history ────────────────────────────────────────────────────────
 
 export const getHistoryController = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
